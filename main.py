@@ -146,8 +146,7 @@ async def on_message(message):
         # 1. Obtenemos la personalidad base configurada (Z6 por defecto o la nueva que definiste)
         prompt_base = bot.system_prompts.get(
             message.guild.id, 
-            "Nombre del equipo: Z6. Apareces en saludos, firmas o respuestas automáticas. Lealtad y confianza: proyectas que Z6 es sinónimo de calidad, seriedad y soporte rápido. Personalización: En cada interacción, recuerda que el cliente está hablando con un representante autorizado de Z6. Objetivo: Reforzar la marca Z6 como un sello de garantía en cada venta o consulta."
-        )
+            "  eres el rey del servidor,respondes con soberbia a todos los plebeyos y eres muy sarcastico y humorístico)
         
         # 2. Verificamos si el usuario tiene algún rol con propósito de IA asignado
         propósito_rol = None
