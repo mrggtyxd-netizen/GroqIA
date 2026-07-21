@@ -6,7 +6,6 @@ from discord.ext import commands
 from flask import Flask
 from groq import Groq
 
-# Configuración de credenciales seguras por variables de entorno
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
@@ -24,13 +23,13 @@ class Z6Bot(commands.Bot):
 
     async def setup_hook(self):
         await self.tree.sync()
-        print("¡Comandos de Z6 sincronizados con éxito!")
+        print("¡Comandos sincronizados con éxito!")
 
 bot = Z6Bot()
 
 @bot.event
 async def on_ready():
-    print(f"¡Z6 conectado como {bot.user}!")
+    print(f"¡Bot conectado como {bot.user}!")
     for guild in bot.guilds:
         await bot.asegurar_canal_conversaciones(guild)
 
@@ -42,7 +41,7 @@ async def asegurar_canal_conversaciones(self, guild: discord.Guild):
                 guild.default_role: discord.PermissionOverwrite(read_messages=False),
                 guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True)
             }
-            await guild.create_text_channel("conversaciones", overwrites=overwrites, topic="Registro evolutivo de interacciones y análisis de usuarios por Z6.")
+            await guild.create_text_channel("conversaciones", overwrites=overwrites, topic="Registro evolutivo de interacciones y análisis de usuarios.")
         except Exception as e:
             print(f"No se pudo crear el canal de conversaciones en {guild.name}: {e}")
 
@@ -65,32 +64,77 @@ def obtener_mapa_servidor(guild: discord.Guild) -> str:
 # -------------------------------------------------------------
 # 1. COMANDOS DE BARRA (SLASH COMMANDS)
 # -------------------------------------------------------------
-@bot.tree.command(name="cambiar_personalidad", description="Cambia el System Prompt global del bot Z6.")
-@app_commands.describe(nuevo_prompt="Nuevas directrices o enfoque para la IA.")
+
+@bot.tree.command(name="personalidad_inicial", description="Restablece la personalidad base oficial de Z6 en este servidor.")
+@app_commands.checks.has_permissions(administrator=True)
+async def personalidad_inicial(interaction: discord.Interaction):
+    prompt_z6 = (
+        "Nombre del equipo: Z6. Apareces en saludos, firmas o respuestas automáticas. "
+        "Lealtad y confianza: proyectas que Z6 es sinónimo de calidad, seriedad y soporte rápido. "
+        "Personalización: En cada interacción, recuerda que el cliente está hablando con un representante autorizado de Z6. "
+        "Objetivo: Reforzar la marca Z6 como un sello de garantía en cada venta o consulta."
+    )
+    bot.system_prompts[interaction.guild_id] = prompt_z6
+    await interaction.response.send_message(f"✅ ¡Personalidad restablecida a la normalidad (**Z6**) con éxito!", ephemeral=True)
+
+@personalidad_inicial.error
+async def personalidad_inicial_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
+    if isinstance(error, app_commands.MissingPermissions):
+        await interaction.response.send_message("❌ No tienes permisos de administrador.", ephemeral=True)
+    else:
+        await interaction.response.send_message(f"Ocurrió un error: {error}", ephemeral=True)
+
+
+@bot.tree.command(name="cambiar_personalidad", description="Cambia la personalidad base del bot de forma estricta.")
+@app_commands.describe(nuevo_prompt="Nuevas directrices exclusivas para la IA.")
 @app_commands.checks.has_permissions(administrator=True)
 async def cambiar_personalidad(interaction: discord.Interaction, nuevo_prompt: str):
     bot.system_prompts[interaction.guild_id] = nuevo_prompt
-    await interaction.response.send_message(f"✅ ¡Personalidad de Z6 actualizada!\n> *{nuevo_prompt}*", ephemeral=True)
+    await interaction.response.send_message(f"✅ ¡Personalidad cambiada de forma exclusiva a:\n> *{nuevo_prompt}*", ephemeral=True)
 
 @cambiar_personalidad.error
 async def cambiar_personalidad_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
     if isinstance(error, app_commands.MissingPermissions):
         await interaction.response.send_message("❌ No tienes permisos de administrador.", ephemeral=True)
 
-@bot.tree.command(name="crear_rol", description="Crea un rol en el servidor y le asigna un propósito de IA.")
-@app_commands.describe(nombre_rol="Nombre del rol", permisos="admin, moderador o ninguno", proposito="Comportamiento IA", asignar_a="A quién dárselo (opcional)")
+
+@bot.tree.command(name="crear_rol", description="Crea un rol sin permisos especiales y permite asignarlo a múltiples usuarios.")
+@app_commands.describe(
+    nombre_rol="Nombre del rol", 
+    proposito="Propósito o comportamiento que tendrá el bot al hablar con usuarios de este rol", 
+    usuarios_a_asignar="Menciones o nombres de los usuarios (ej. @usuario1 @usuario2)"
+)
 @app_commands.checks.has_permissions(manage_roles=True)
-async def crear_rol(interaction: discord.Interaction, nombre_rol: str, permisos: str, proposito: str, asignar_a: discord.Member = None):
+async def crear_rol(
+    interaction: discord.Interaction, 
+    nombre_rol: str, 
+    proposito: str, 
+    usuarios_a_asignar: str = None
+):
     guild = interaction.guild
-    perms = discord.Permissions(administrator=True) if "admin" in permisos.lower() else discord.Permissions.general()
+    perms = discord.Permissions.general()
     
     try:
         nuevo_rol = await guild.create_role(name=nombre_rol, permissions=perms)
         bot.roles_ia[nuevo_rol.id] = proposito
-        msj = f"✨ [Z6] ¡Rol **{nuevo_rol.name}** creado con éxito!\n🎯 **Propósito:** {proposito}"
-        if asignar_a:
-            await asignar_a.add_roles(nuevo_rol)
-            msj += f"\n👤 Asignado a: {asignar_a.mention}"
+        msj = f"✨ ¡Rol **{nuevo_rol.name}** creado con éxito (sin permisos especiales)!\n🎯 **Propósito IA:** {proposito}"
+        
+        if usuarios_a_asignar:
+            miembros_asignados = []
+            for palabra in usuarios_a_asignar.split():
+                if palabra.startswith("<@") and palabra.endswith(">"):
+                    user_id = palabra.replace("<@", "").replace("!", "").replace(">", "")
+                    if user_id.isdigit():
+                        miembro = guild.get_member(int(user_id))
+                        if miembro:
+                            await miembro.add_roles(nuevo_rol)
+                            miembros_asignados.append(miembro.mention)
+            
+            if miembros_asignados:
+                msj += f"\n👤 **Asignado a:** {', '.join(miembros_asignados)}"
+            else:
+                msj += f"\n⚠️ No se encontraron usuarios válidos mencionados para asignar automáticamente."
+
         await interaction.response.send_message(msj, ephemeral=False)
     except Exception as e:
         await interaction.response.send_message(f"❌ Error al crear el rol: {e}", ephemeral=True)
@@ -115,18 +159,31 @@ async def on_message(message):
 
         mapa_servidor = obtener_mapa_servidor(message.guild)
 
+        # 1. Obtenemos primero la personalidad base configurada del servidor (o Z6 por defecto)
         prompt_base = bot.system_prompts.get(
             message.guild.id, 
-            "Eres Z6, un representante autorizado y sello de garantía. Tu lealtad y confianza proyectan calidad, seriedad y soporte rápido. En cada interacción, recuerda sutilmente que el usuario está hablando con un representante oficial de Z6."
+            "Nombre del equipo: Z6. Apareces en saludos, firmas o respuestas automáticas. Lealtad y confianza: proyectas que Z6 es sinónimo de calidad, seriedad y soporte rápido. Personalización: En cada interacción, recuerda que el cliente está hablando con un representante autorizado de Z6. Objetivo: Reforzar la marca Z6 como un sello de garantía en cada venta o consulta."
         )
         
+        # 2. Verificamos si el usuario tiene algún rol con propósito de IA asignado
+        propósito_rol = None
         for rol in message.author.roles:
             if rol.id in bot.roles_ia:
-                prompt_base = f"Actúa bajo este estilo manteniendo el sello de calidad Z6: {bot.roles_ia[rol.id]}"
+                propósito_rol = bot.roles_ia[rol.id]
                 break
 
+        # 3. Combinamos la personalidad base con el propósito del rol (si lo tiene)
+        if propósito_rol:
+            prompt_final = (
+                f"Personalidad base del servidor:\n{prompt_base}\n\n"
+                f"Instrucción de adaptación por rol del usuario:\n"
+                f"El usuario con el que hablas tiene un rol especial. Adáptate al siguiente propósito manteniendo la esencia de la personalidad base:\n{propósito_rol}"
+            )
+        else:
+            prompt_final = prompt_base
+
         system_content = (
-            f"{prompt_base}\n\n"
+            f"{prompt_final}\n\n"
             f"Mapa actual de canales y categorías del servidor:\n----------------\n{mapa_servidor}\n----------------\n"
             f"Razona sobre este mapa si el usuario pregunta por la ubicación de un canal, zona o soporte (ej. tickets)."
         )
@@ -145,7 +202,7 @@ async def on_message(message):
 
                 analisis_completion = client_groq.chat.completions.create(
                     messages=[
-                        {"role": "system", "content": "Analiza brevemente al usuario en base a su mensaje, define su actitud, nivel de consulta y cómo Z6 debería adaptarse para evolucionar en futuras respuestas con él."},
+                        {"role": "system", "content": "Analiza brevemente al usuario en base a su mensaje, define su actitud, nivel de consulta y cómo el bot debería adaptarse para evolucionar en futuras respuestas con él."},
                         {"role": "user", "content": f"Usuario: {message.author.name} | Mensaje: {texto_limpio}"}
                     ],
                     model="llama-3.1-8b-instant",
@@ -154,38 +211,34 @@ async def on_message(message):
 
                 canal_conversaciones = discord.utils.get(message.guild.text_channels, name="conversaciones")
                 if canal_conversaciones:
-                    embed = discord.Embed(title="📊 Evolución de Usuario - Z6", color=0x00FFCC)
+                    embed = discord.Embed(title="📊 Evolución de Usuario", color=0x00FFCC)
                     embed.add_field(name="Usuario", value=message.author.mention, inline=True)
                     embed.add_field(name="Consulta", value=texto_limpio[:100], inline=False)
-                    embed.add_field(name="Análisis y Evolución de Z6", value=perfil_evolutivo, inline=False)
+                    embed.add_field(name="Análisis y Evolución", value=perfil_evolutivo, inline=False)
                     await canal_conversaciones.send(embed=embed)
 
             except Exception as e:
-                await message.reply(f"Error al procesar la solicitud con Z6: {e}")
+                await message.reply(f"Error al procesar la solicitud: {e}")
 
     await bot.process_commands(message)
 
-
 # -------------------------------------------------------------
-# 3. CONFIGURACIÓN DEL SERVIDOR WEB FLASK (Obligatorio para Web Service en Render)
+# 3. CONFIGURACIÓN DEL SERVIDOR WEB FLASK (Web Service en Render)
 # -------------------------------------------------------------
 app = Flask(__name__)
 
 @app.route('/')
 def home():
-    return "¡El bot Z6 está activo y operando como Web Service en la nube!"
+    return "¡El bot está activo y operando como Web Service en la nube!"
 
 def run_flask():
-    # Render asigna dinámicamente un puerto a través de la variable de entorno PORT
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
 
-
 if __name__ == "__main__":
-    # Ejecutamos Flask en un hilo separado (hilo secundario) para que no bloquee el bucle del bot de Discord
     flask_thread = threading.Thread(target=run_flask)
     flask_thread.daemon = True
     flask_thread.start()
 
-    # Ejecutamos el bot de Discord en el hilo principal
     bot.run(DISCORD_TOKEN)
+                
