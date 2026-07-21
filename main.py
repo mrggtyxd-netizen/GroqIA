@@ -51,17 +51,12 @@ bot.asegurar_canal_conversaciones = asegurar_canal_conversaciones.__get__(bot, Z
 # 1. COMANDOS DE BARRA (SLASH COMMANDS)
 # -------------------------------------------------------------
 
-@bot.tree.command(name="personalidad_inicial", description="Restablece la personalidad base oficial de Z6 en este servidor.")
+@bot.tree.command(name="personalidad_inicial", description="Restablece la personalidad base oficial en este servidor.")
 @app_commands.checks.has_permissions(administrator=True)
 async def personalidad_inicial(interaction: discord.Interaction):
-    prompt_z6 = (
-        "Nombre del equipo: Z6. Apareces en saludos, firmas o respuestas automáticas. "
-        "Lealtad y confianza: proyectas que Z6 es sinónimo de calidad, seriedad y soporte rápido. "
-        "Personalización: En cada interacción, recuerda que el cliente está hablando con un representante autorizado de Z6. "
-        "Objetivo: Reforzar la marca Z6 como un sello de garantía en cada venta o consulta."
-    )
-    bot.system_prompts[interaction.guild_id] = prompt_z6
-    await interaction.response.send_message(f"✅ ¡Personalidad restablecida a la normalidad (**Z6**) con éxito!", ephemeral=True)
+    prompt_inicial = "eres el rey del servidor, respondes con soberbia a todos los plebeyos y eres muy sarcástico y humorístico"
+    bot.system_prompts[interaction.guild_id] = prompt_inicial
+    await interaction.response.send_message(f"✅ ¡Personalidad restablecida a la inicial con éxito!", ephemeral=True)
 
 @personalidad_inicial.error
 async def personalidad_inicial_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
@@ -72,7 +67,7 @@ async def personalidad_inicial_error(interaction: discord.Interaction, error: ap
 
 
 @bot.tree.command(name="cambiar_personalidad", description="Cambia la personalidad base del bot de forma estricta y directa.")
-@app_commands.describe(nuevo_prompt="Nuevas directrices exclusivas para la IA (sin frases automáticas ni soporte a menos que lo indiques).")
+@app_commands.describe(nuevo_prompt="Nuevas directrices exclusivas para la IA.")
 @app_commands.checks.has_permissions(administrator=True)
 async def cambiar_personalidad(interaction: discord.Interaction, nuevo_prompt: str):
     bot.system_prompts[interaction.guild_id] = nuevo_prompt
@@ -143,19 +138,20 @@ async def on_message(message):
         if not texto_limpio:
             return
 
-        # 1. Obtenemos la personalidad base configurada (Z6 por defecto o la nueva que definiste)
+        # Personalidad base configurada (con tu prompt por defecto de la imagen)
         prompt_base = bot.system_prompts.get(
             message.guild.id, 
-            "  eres el rey del servidor,respondes con soberbia a todos los plebeyos y eres muy sarcastico y humorístico)
+            "eres el rey del servidor, respondes con soberbia a todos los plebeyos y eres muy sarcástico y humorístico"
+        )
         
-        # 2. Verificamos si el usuario tiene algún rol con propósito de IA asignado
+        # Verificamos si el usuario tiene algún rol con propósito de IA asignado
         propósito_rol = None
         for rol in message.author.roles:
             if rol.id in bot.roles_ia:
                 propósito_rol = bot.roles_ia[rol.id]
                 break
 
-        # 3. Construimos el system prompt final de forma estricta (sin mencionar canales ni forzar frases de ayuda)
+        # Construcción del prompt de sistema de forma estricta
         if propósito_rol:
             system_content = (
                 f"Sigue estrictamente estas directrices de personalidad base:\n{prompt_base}\n\n"
@@ -193,11 +189,12 @@ async def on_message(message):
                     embed = discord.Embed(title="📊 Evolución de Usuario", color=0x00FFCC)
                     embed.add_field(name="Usuario", value=message.author.mention, inline=True)
                     embed.add_field(name="Consulta", value=texto_limpio[:100], inline=False)
-                    embed.add_field(name="Análisis y Evolución", value=perfil_evolutivo, inline=False)
+                    # Limitado a 1024 caracteres para cumplir estrictamente con los límites de Discord
+                    embed.add_field(name="Análisis y Evolución", value=perfil_evolutivo[:1024], inline=False)
                     await canal_conversaciones.send(embed=embed)
 
             except Exception as e:
-                await message.reply(f"Error al procesar la solicitud: {e}")
+                await message.reply(f"Error al procesar la solicitud.")
 
     await bot.process_commands(message)
 
