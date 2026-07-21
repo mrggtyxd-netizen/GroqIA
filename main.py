@@ -47,20 +47,6 @@ async def asegurar_canal_conversaciones(self, guild: discord.Guild):
 
 bot.asegurar_canal_conversaciones = asegurar_canal_conversaciones.__get__(bot, Z6Bot)
 
-def obtener_mapa_servidor(guild: discord.Guild) -> str:
-    mapa = "Estructura actual de canales y categorías en este servidor:\n"
-    canales_sin_categoria = [c for c in guild.channels if c.category is None]
-    if canales_sin_categoria:
-        mapa += "📁 [Sin Categoría]\n"
-        for canal in sorted(canales_sin_categoria, key=lambda x: x.position):
-            mapa += f"  - #{canal.name} (Tipo: {canal.type})\n"
-
-    for categoria in sorted(guild.categories, key=lambda x: x.position):
-        mapa += f"📁 Categoría: {categoria.name}\n"
-        for canal in sorted(categoria.channels, key=lambda x: x.position):
-            mapa += f"  - #{canal.name} (Tipo: {canal.type})\n"
-    return mapa
-
 # -------------------------------------------------------------
 # 1. COMANDOS DE BARRA (SLASH COMMANDS)
 # -------------------------------------------------------------
@@ -85,8 +71,8 @@ async def personalidad_inicial_error(interaction: discord.Interaction, error: ap
         await interaction.response.send_message(f"Ocurrió un error: {error}", ephemeral=True)
 
 
-@bot.tree.command(name="cambiar_personalidad", description="Cambia la personalidad base del bot de forma estricta.")
-@app_commands.describe(nuevo_prompt="Nuevas directrices exclusivas para la IA.")
+@bot.tree.command(name="cambiar_personalidad", description="Cambia la personalidad base del bot de forma estricta y directa.")
+@app_commands.describe(nuevo_prompt="Nuevas directrices exclusivas para la IA (sin frases automáticas ni soporte a menos que lo indiques).")
 @app_commands.checks.has_permissions(administrator=True)
 async def cambiar_personalidad(interaction: discord.Interaction, nuevo_prompt: str):
     bot.system_prompts[interaction.guild_id] = nuevo_prompt
@@ -157,9 +143,7 @@ async def on_message(message):
         if not texto_limpio:
             return
 
-        mapa_servidor = obtener_mapa_servidor(message.guild)
-
-        # 1. Obtenemos primero la personalidad base configurada del servidor (o Z6 por defecto)
+        # 1. Obtenemos la personalidad base configurada (Z6 por defecto o la nueva que definiste)
         prompt_base = bot.system_prompts.get(
             message.guild.id, 
             "Nombre del equipo: Z6. Apareces en saludos, firmas o respuestas automáticas. Lealtad y confianza: proyectas que Z6 es sinónimo de calidad, seriedad y soporte rápido. Personalización: En cada interacción, recuerda que el cliente está hablando con un representante autorizado de Z6. Objetivo: Reforzar la marca Z6 como un sello de garantía en cada venta o consulta."
@@ -172,21 +156,17 @@ async def on_message(message):
                 propósito_rol = bot.roles_ia[rol.id]
                 break
 
-        # 3. Combinamos la personalidad base con el propósito del rol (si lo tiene)
+        # 3. Construimos el system prompt final de forma estricta (sin mencionar canales ni forzar frases de ayuda)
         if propósito_rol:
-            prompt_final = (
-                f"Personalidad base del servidor:\n{prompt_base}\n\n"
-                f"Instrucción de adaptación por rol del usuario:\n"
-                f"El usuario con el que hablas tiene un rol especial. Adáptate al siguiente propósito manteniendo la esencia de la personalidad base:\n{propósito_rol}"
+            system_content = (
+                f"Sigue estrictamente estas directrices de personalidad base:\n{prompt_base}\n\n"
+                f"Además, el usuario tiene un rol especial asignado con este propósito:\n{propósito_rol}\n"
+                f"Adáptate a ese propósito manteniendo la esencia de la personalidad base."
             )
         else:
-            prompt_final = prompt_base
-
-        system_content = (
-            f"{prompt_final}\n\n"
-            f"Mapa actual de canales y categorías del servidor:\n----------------\n{mapa_servidor}\n----------------\n"
-            f"Razona sobre este mapa si el usuario pregunta por la ubicación de un canal, zona o soporte (ej. tickets)."
-        )
+            system_content = (
+                f"Sigue estrictamente y únicamente estas directrices de personalidad. No agregues frases automáticas de asistencia ('en qué te ayudo', etc.) a menos que las directrices te lo indiquen:\n\n{prompt_base}"
+            )
 
         async with message.channel.typing():
             try:
@@ -241,4 +221,4 @@ if __name__ == "__main__":
     flask_thread.start()
 
     bot.run(DISCORD_TOKEN)
-                
+                    
